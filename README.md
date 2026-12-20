@@ -1,0 +1,40 @@
+# Step One Estimator
+
+Construction estimating for Step One Development Group: single-family fix and flips and new builds.
+Line-item estimates, deal and loan math, draw schedules, and lender budget exports (PDF and Excel).
+
+It is a static web app. It runs in any modern browser, works offline, and installs as an app on
+Windows (Edge or Chrome: the install icon in the address bar, or the **Install app** button) and on
+phones (Android: Chrome menu > Install app. iPhone: Safari > Share > Add to Home Screen).
+
+## How data is stored
+
+- Every change is saved in the browser first, so the app keeps working offline.
+- With sync set up (`config.js`), changes upload to Supabase when you're online and signed in, and
+  every device you sign in on sees the same estimates.
+- Without sync, estimates stay in that browser. Use **Back up all estimates** regularly.
+
+## Setting up sync (one time)
+
+1. Create a free project at supabase.com.
+2. In **SQL Editor**, run `supabase/schema.sql`.
+3. In **Authentication > Sign In / Providers**, turn off **Allow new users to sign up**.
+4. In **Authentication > Users > Add user**, create a login for each person (tick **Auto Confirm User**).
+5. In **Authentication > URL Configuration**, set **Site URL** to the app's web address (used by password reset emails).
+6. Put the **Project URL** and **anon public** key from **Project Settings > API** in `config.js`.
+
+## Files
+
+| File | What it does |
+| --- | --- |
+| `index.html` | Page layout and styles |
+| `app.js` | Screens, editing, exports |
+| `calc.js` | Estimate math, starting templates, draw schedule |
+| `lender.js` | Lender budget PDF and Excel files |
+| `store.js` | Saving on the device and syncing with Supabase |
+| `sw.js` | Offline support. Bump `VERSION` when you change any file |
+| `vendor/` | jsPDF 2.5.1, jspdf-autotable 3.8.2, SheetJS 0.18.5, supabase-js 2 |
+
+## Hosting
+
+Any static host works. With GitHub Pages: Settings > Pages > Deploy from branch `main`, folder `/`.
