@@ -2,6 +2,6 @@
    Both values are meant to be public (the data is protected by sign-in and
    row level security). Leave them empty to keep estimates on this device only. */
 window.STEP_ONE_CONFIG = {
-  supabaseUrl: '',
+  supabaseUrl: 'https://ctqpcnpmgjuoloxkzmmy.supabase.co',
   supabaseAnonKey: ''
 };
