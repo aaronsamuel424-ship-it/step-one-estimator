@@ -3,5 +3,5 @@
    row level security). Leave them empty to keep estimates on this device only. */
 window.STEP_ONE_CONFIG = {
   supabaseUrl: 'https://ctqpcnpmgjuoloxkzmmy.supabase.co',
-  supabaseAnonKey: ''
+  supabaseAnonKey: 'sb_publishable_cI1MSSB73NtkiF-nw-qhZQ_-mmPJKzg'
 };
