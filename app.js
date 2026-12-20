@@ -17,7 +17,12 @@ let cur = null, loaded = false;
 let filter = { q: '', t: '' };
 
 /* ---------- storage ---------- */
-function setSync(t) { $('#sync').textContent = t; }
+function setSync(t) {
+  const el = $('#sync'); el.textContent = t;
+  const bad = /failed/i.test(t); el.classList.toggle('bad', bad);
+  el.title = bad && Store.lastError ? 'Tap for details' : '';
+}
+$('#sync').addEventListener('click', () => { if (/failed/i.test($('#sync').textContent) && Store.lastError) ask('Sync problem', Store.lastError, 'Try again').then(y => y && Store.sync()); });
 function persist(id) { if (ests[id]) Store.put(ests[id]); else Store.remove(id); }
 
 async function boot() {

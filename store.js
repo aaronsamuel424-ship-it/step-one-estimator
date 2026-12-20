@@ -13,7 +13,7 @@ let pending = {};         // id -> 'put' | 'del'
 let tplPending = false;
 let sb = null, session = null, recovering = false;
 let hooks = { onData() {}, onStatus() {}, onAuth() {} };
-let timer = null, busy = false, again = false, lastSync = 0;
+let timer = null, busy = false, again = false, lastSync = 0, lastError = '';
 
 function readLocal() {
   try {
@@ -50,12 +50,12 @@ async function push() {
       ? sb.from('estimates').delete().eq('id', id)
       : sb.from('estimates').upsert({ id, data: e, updated: e.updated || Date.now() });
     const { error } = await q;
-    if (error) { failed = true; break; }
+    if (error) { failed = true; lastError = error.message || String(error); break; }
     if (pending[id] === op && (op === 'del' || ests[id] === e)) delete pending[id];
   }
   if (!failed && tplPending) {
     const { error } = await sb.from('app_settings').upsert({ id: 'templates', data: tpl });
-    if (error) failed = true; else tplPending = false;
+    if (error) { failed = true; lastError = error.message || String(error); } else tplPending = false;
   }
   writeLocal();
   busy = false;
@@ -68,7 +68,7 @@ async function sync() {
   if (!cloud || !session || !navigator.onLine || busy) return;
   busy = true; status('Syncing…');
   const { data, error } = await sb.from('estimates').select('id,data,updated');
-  if (error) { busy = false; status('Sync failed. Will retry'); schedule(15000); return; }
+  if (error) { lastError = error.message || String(error); busy = false; status('Sync failed. Will retry'); schedule(15000); return; }
   const seen = new Set();
   let changed = false;
   for (const r of data || []) {
@@ -96,6 +96,7 @@ async function sync() {
 const Store = {
   cloud, ests, tpl,
   get session() { return session; },
+  get lastError() { return lastError; },
   get email() { return session && session.user ? session.user.email : ''; },
   get recovering() { return recovering; },
   needsLogin() { return cloud && !session; },

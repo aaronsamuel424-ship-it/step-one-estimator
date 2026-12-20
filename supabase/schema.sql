@@ -44,3 +44,8 @@ end $$;
 drop trigger if exists touch_estimate on public.estimates;
 create trigger touch_estimate before insert or update on public.estimates
   for each row execute function public.touch_estimate();
+
+-- Newer Supabase projects don't expose new tables to the app automatically.
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.estimates    to authenticated;
+grant select, insert, update        on public.app_settings to authenticated;

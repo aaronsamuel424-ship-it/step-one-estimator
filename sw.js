@@ -1,7 +1,7 @@
 /* Offline support: serves the app's own files from a cache and refreshes them
    in the background. Sync requests to Supabase always go to the network.
    Bump VERSION on every release. */
-const VERSION = 'estimator-v1';
+const VERSION = 'estimator-v2';
 const FILES = ['./', 'index.html', 'app.js', 'store.js', 'calc.js', 'lender.js', 'config.js', 'manifest.webmanifest',
   'mark.png', 'logo-pdf.jpg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/favicon-32.png',
   'vendor/supabase.js', 'vendor/jspdf.umd.min.js', 'vendor/jspdf.plugin.autotable.min.js', 'vendor/xlsx.full.min.js',
