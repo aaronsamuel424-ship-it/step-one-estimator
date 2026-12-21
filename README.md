@@ -38,3 +38,12 @@ phones (Android: Chrome menu > Install app. iPhone: Safari > Share > Add to Home
 ## Hosting
 
 Any static host works. With GitHub Pages: Settings > Pages > Deploy from branch `main`, folder `/`.
+
+## Deal Desk
+
+`deals.html` is the Deal Desk: for-sale and build-to-rent deal analysis with scenarios, sensitivity,
+compare, draw schedule, partnership waterfall, private investor loan, investor proposal PDF and
+Excel/CSV exports. It shares the estimator's login and storage. Deals, presets and comments are
+stored in the same `estimates` table with row ids prefixed `deals:`, `presets:` and `comments:`,
+so no database change is needed. Use "Analyze in Deal Desk" on a build estimate, or pick an
+estimate under "Start from" when creating a deal, to carry its costs, price and loan terms over.

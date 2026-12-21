@@ -236,6 +236,7 @@ function renderEditor() {
       </section>
 
       <div class="acts">
+        ${dev ? `<a class="btn pri" href="deals.html#new-est-${esc(cur.id)}">Analyze in Deal Desk</a>` : ''}
         <button data-a="lpdf">Lender budget (PDF)</button>
         <button data-a="lxlsx">Lender budget (Excel)</button>
         <button data-a="csv">Export CSV</button>
@@ -531,9 +532,11 @@ app.addEventListener('change', async ev => {
   const t = ev.target;
   if (t.id !== 'rf' || !t.files[0]) return;
   try {
-    const k = Store.restore(await t.files[0].text());
-    renderList(); toast(k ? `Restored ${k} estimate${k > 1 ? 's' : ''}.` : 'Nothing new in that backup.');
-  } catch (x) { toast('That file is not an estimator backup.'); }
+    const n = Store.restore(await t.files[0].text());
+    const pl = (k, w) => `${k} ${w}${k > 1 ? 's' : ''}`;
+    const parts = [n.estimates && pl(n.estimates, 'estimate'), n.deals && pl(n.deals, 'deal'), n.presets && pl(n.presets, 'preset')].filter(Boolean);
+    renderList(); toast(parts.length ? `Restored ${parts.join(', ')}.` : 'Nothing new in that backup.');
+  } catch (x) { toast('That file is not a Step One backup.'); }
   t.value = '';
 });
 let installEv = null;

@@ -248,7 +248,29 @@
     return (sections || []).map(s => ({ ...s, id: uid('s'), lines: (s.lines || []).map(l => ({ ...l, id: uid('l') })) }));
   }
 
-  const api = { n, UNITS, lineQty, lineTotal, calc, maxOffer, uid, flipTemplate, devTemplate, reid, DRAWS, guessDraw, ensureDraws, drawSchedule };
+
+  // Deal Desk inputs (for-sale model) built from an estimate. Only the keys an estimate knows about;
+  // everything else keeps the Deal Desk's own defaults. Costs go in before contingency, which maps to hcont.
+  function dealInputs(e) {
+    const F = e.fin || {}, m = calc(e), homes = m.homes, sf = n(e.sf);
+    const vertBase = m.secs.filter(s => s.vert && !s.shared).reduce((a, s) => a + s.sub, 0);
+    const site = (m.base - vertBase * homes) / homes;
+    const r = x => Math.round(x * 100) / 100, p = x => n(x) / 100;
+    return {
+      units: homes, sf: Math.round(sf) || 1,
+      land: Math.round(n(F.price)), land_close: p(F.closePct), dd: 0,
+      price: Math.round(n(F.sale)), sell: p(F.sellPct), warr: 0,
+      site: Math.round(site), vert: sf ? r(vertBase / sf) : 0, hcont: p(F.contPct),
+      soft: 0, impact: 0, ga: Math.round(n(F.holdCost) * homes), taxins: 0,
+      pre: 0, build: Math.round(n(F.buildMo)), selloff: Math.round(n(F.holdMo)),
+      ltv: F.loanBasis === 'cost' ? (m.sale ? Math.round(m.loan / m.sale * 10000) / 10000 : 0) : p(F.loanArvPct),
+      rate: p(F.rate), points: p(F.points), draw: p(F.drawPct),
+      target: p(F.targetMargin),
+      pl_rate: p(F.gapRate), pl_points: p(F.gapPoints)
+    };
+  }
+
+  const api = { n, dealInputs, UNITS, lineQty, lineTotal, calc, maxOffer, uid, flipTemplate, devTemplate, reid, DRAWS, guessDraw, ensureDraws, drawSchedule };
   g.Est = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

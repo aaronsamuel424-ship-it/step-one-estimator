@@ -35,6 +35,7 @@ input[type=number]::-webkit-inner-spin-button{display:none}
 input:disabled{opacity:.75;background:transparent}
 button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:8px;min-height:44px;padding:0 14px;font-weight:500}
 button:hover{border-color:var(--gold)}
+a.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:8px;text-decoration:none;color:inherit}
 .pri{background:var(--grad);color:#1c1c1c;border:0;font-weight:600}
 .ghost{background:transparent;border-color:transparent;color:var(--mute)}
 .ghost:hover{color:var(--ink)}
@@ -50,6 +51,8 @@ header{background:var(--char);color:#f1ece2}
 .word{font-family:"Playfair Display",Georgia,serif;font-weight:700;font-size:24px;letter-spacing:.06em;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;line-height:1}
 .sub{font-size:13px;color:#bdb5a6;margin-top:2px}
 #sync{font-size:13px;color:#bdb5a6}
+.tabs{display:flex;gap:4px}.tabs a{padding:6px 12px;border-radius:6px;text-decoration:none;color:#bdb5a6;font-weight:500;font-size:14px}
+.tabs a:hover{color:#fff}.tabs a[aria-current=page]{background:#2e2a22;color:#e2cb9b}
 #sync.bad{color:#ffb4a9;text-decoration:underline;cursor:pointer}
 
 main{max-width:1320px;margin:auto;padding:24px 20px 80px}
@@ -177,6 +180,7 @@ dialog .acts{justify-content:flex-end;margin-top:16px}
 <body>
 <header><div class="bar">
   <a class="brand" href="#list" aria-label="Estimates home"><img src="mark.png" alt=""><div><div class="word">STEP ONE</div><div class="sub">Construction estimator</div></div></a>
+  <nav class="tabs" aria-label="Sections"><a href="#list" aria-current="page">Estimates</a><a href="deals.html#deals">Deal Desk</a></nav>
   <span id="sync">Loading…</span>
   <button id="inst" class="pri" hidden>Install app</button>
   <button id="acct" hidden>Account</button>
