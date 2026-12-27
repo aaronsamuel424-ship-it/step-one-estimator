@@ -339,7 +339,7 @@ h1, h2 { font-family: "Playfair Display", Georgia, serif; }
 .sohead .btn { background: transparent; color: #f1ece2; border-color: #3a3730; }
 .sohead .btn.primary { background: var(--grad); color: #1c1c1c; }
 .estlink { font-size: 13px; margin: -4px 0 14px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-@media (max-width: 640px) { .sobrand .sub { display: none; } .sobrand img { height: 34px; } .sobrand .word { font-size: 20px; } }
+@media (max-width: 640px) { .sohead .nav { order: 9; flex: 1 1 100%; overflow-x: auto; } .sohead .nav a { white-space: nowrap; } .sobrand .sub { display: none; } .sobrand img { height: 34px; } .sobrand .word { font-size: 20px; } }
 </style>
 </head>
 <body>
@@ -350,6 +350,8 @@ h1, h2 { font-family: "Playfair Display", Georgia, serif; }
     <a href="index.html#list">Estimates</a>
     <a href="#deals" id="nav-deals">Deals</a>
     <a href="#compare" id="nav-compare">Compare</a>
+    <a href="projects.html#projects">Projects</a>
+    <a href="projects.html#vendors">Vendors</a>
   </nav>
   <span class="sp"></span>
   <span class="sync" id="sync" role="status" aria-live="polite" data-s="ok">Loading…</span>
@@ -362,8 +364,9 @@ h1, h2 { font-family: "Playfair Display", Georgia, serif; }
 </div>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
-<script src="store.js"></script>
+<script src="storage.js"></script>
 <script src="calc.js"></script>
+<script src="pm.js"></script>
 
 <script>
 /* ===== Calculation engine: pure functions, no DOM. Mirrors the Excel analyzer. ===== */
@@ -1790,11 +1793,33 @@ function buildProposal(P) {
   }
   function renderEstLink() {
     var el = $('#est-link'), d = curDeal(); if (!el) return;
-    if (!d || !d.estId) { el.innerHTML = ''; return; }
+    if (!d) { el.innerHTML = ''; return; }
+    var pj = dealProject(d), start = '<button class="btn sm" type="button" data-act="projOpen" data-w>' + (pj ? 'Open project' : 'Start project') + '</button>';
+    if (!d.estId) { el.innerHTML = '<div class="estlink">' + start + '</div>'; return; }
     var e = Store.ests[d.estId];
     el.innerHTML = e ? '<div class="estlink"><span class="chip">Linked estimate</span><a href="index.html#e-' + esc(e.id) + '">' + esc(estName(e)) + '</a>' +
-      (d.type === 'sale' ? '<button class="btn sm" type="button" data-act="estPull" data-w>Update this scenario from the estimate</button>' : '') + '</div>'
-      : '<div class="estlink muted">The linked estimate was deleted.</div>';
+      (d.type === 'sale' ? '<button class="btn sm" type="button" data-act="estPull" data-w>Update this scenario from the estimate</button>' : '') + start + '</div>'
+      : '<div class="estlink muted">The linked estimate was deleted. ' + start + '</div>';
+  }
+
+  /* ---------- link to projects ---------- */
+  function dealProject(d) {
+    var ps = Store.col('projects'), k = Object.keys(ps).filter(function (k) { return ps[k].dealId === state.dealId; })[0] ||
+      Object.keys(ps).filter(function (k) { return d.estId && ps[k].estId === d.estId; })[0];
+    return k ? ps[k] : null;
+  }
+  // A linked estimate has the itemized budget and draws, so it is the better source; otherwise use this scenario's construction costs.
+  function openProject() {
+    var d = curDeal(), p = dealProject(d);
+    if (!p) {
+      flush(true);
+      var e = Store.ests[d.estId], i = scenInputs(curScen(), d.type), m = model(d.type, i);
+      if (e) { p = PM.fromEstimate(e, PM.today()); p.dealId = state.dealId; }
+      else p = PM.fromDeal({ id: state.dealId, name: d.name, homes: i.units, months: (i.pre || 0) + (i.build || 0), lines: [
+        ['Site work', m.hsite], ['Vertical construction', m.hvert], ['Design, engineering and soft costs', m.softamt], ['Impact and tap fees', m.impactamt], ['Contingency', m.hcontamt]] });
+      Store.putDoc('projects', p.id, p);
+    }
+    location.href = 'projects.html#p-' + p.id;
   }
 
   /* ---------- events ---------- */
@@ -1855,6 +1880,7 @@ function buildProposal(P) {
       var pe = { scenarios: {} }; pe.scenarios[state.sid] = { inputs: up }; queue(state.dealId, pe); fillInputs(); renderResults();
       t.textContent = 'Updated from the estimate';
     }
+    else if (act === 'projOpen' && d) openProject();
     else if (act === 'propOpen') openProposal();
     else if (act === 'propClose') closeProposal();
     else if (act === 'propPdf') proposalPdf();

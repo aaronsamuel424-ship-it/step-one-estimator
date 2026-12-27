@@ -136,7 +136,7 @@ function renderList() {
     ${tpl.flip || tpl.dev ? '<button class="ghost" data-a="resettpl">Go back to built-in starting figures</button>' : ''}
   </div>
   <div class="foot">
-    <button data-a="backup">Back up all estimates</button>
+    <button data-a="backup">Back up everything</button>
     <label class="filebtn">Restore from backup<input id="rf" type="file" accept=".json,application/json"></label>
     ${Store.cloud ? '' : '<span>Sync is not set up, so estimates are saved only in this browser. Back up regularly.</span>'}
   </div>`;
@@ -164,6 +164,12 @@ const fld = (label, path, o = {}) => {
   const type = o.text ? 'text' : 'number';
   return `<label${cls}>${label}<input id="f-${path}" type="${type}" ${type === 'number' ? 'inputmode="decimal" step="any"' : ''} data-f="${path}" value="${esc(v)}"${o.ph ? ` placeholder="${esc(o.ph)}"` : ''}></label>`;
 };
+
+// Opens the project already started from this estimate, or starts one.
+function projectBtn(e) {
+  const p = Object.values(Store.col('projects') || {}).find(x => x.estId === e.id);
+  return p ? `<a class="btn" href="projects.html#p-${esc(p.id)}">Open project</a>` : `<a class="btn" href="projects.html#new-est-${esc(e.id)}">Start project</a>`;
+}
 
 function renderEditor() {
   const e = cur, dev = e.type === 'dev', F = e.fin;
@@ -237,6 +243,7 @@ function renderEditor() {
 
       <div class="acts">
         ${dev ? `<a class="btn pri" href="deals.html#new-est-${esc(cur.id)}">Analyze in Deal Desk</a>` : ''}
+        ${projectBtn(cur)}
         <button data-a="lpdf">Lender budget (PDF)</button>
         <button data-a="lxlsx">Lender budget (Excel)</button>
         <button data-a="csv">Export CSV</button>
@@ -404,7 +411,7 @@ app.addEventListener('click', async ev => {
   }
   if (a === 'backup') {
     const d = new Date(), stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    saveFile(`step-one-estimates-backup-${stamp}.json`, Store.backup());
+    saveFile(`step-one-backup-${stamp}.json`, Store.backup());
     return toast('Backup saved to your downloads.');
   }
   if (!cur) return;
@@ -534,7 +541,7 @@ app.addEventListener('change', async ev => {
   try {
     const n = Store.restore(await t.files[0].text());
     const pl = (k, w) => `${k} ${w}${k > 1 ? 's' : ''}`;
-    const parts = [n.estimates && pl(n.estimates, 'estimate'), n.deals && pl(n.deals, 'deal'), n.presets && pl(n.presets, 'preset')].filter(Boolean);
+    const parts = [n.estimates && pl(n.estimates, 'estimate'), n.deals && pl(n.deals, 'deal'), n.presets && pl(n.presets, 'preset'), n.projects && pl(n.projects, 'project'), n.vendors && pl(n.vendors, 'vendor')].filter(Boolean);
     renderList(); toast(parts.length ? `Restored ${parts.join(', ')}.` : 'Nothing new in that backup.');
   } catch (x) { toast('That file is not a Step One backup.'); }
   t.value = '';

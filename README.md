@@ -12,7 +12,7 @@ phones (Android: Chrome menu > Install app. iPhone: Safari > Share > Add to Home
 - Every change is saved in the browser first, so the app keeps working offline.
 - With sync set up (`config.js`), changes upload to Supabase when you're online and signed in, and
   every device you sign in on sees the same estimates.
-- Without sync, estimates stay in that browser. Use **Back up all estimates** regularly.
+- Without sync, estimates stay in that browser. Use **Back up everything** regularly.
 
 ## Setting up sync (one time)
 
@@ -27,11 +27,15 @@ phones (Android: Chrome menu > Install app. iPhone: Safari > Share > Add to Home
 
 | File | What it does |
 | --- | --- |
-| `index.html` | Page layout and styles |
-| `app.js` | Screens, editing, exports |
+| `index.html` | Estimator page |
+| `projects.html` | Projects and vendors page |
+| `styles.css` | Styles shared by those two pages |
+| `app.js` | Estimator screens, editing, exports |
+| `projects.js` | Project and vendor screens and editing |
+| `pm.js` | Budget, schedule and vendor paperwork math, starting schedules |
 | `calc.js` | Estimate math, starting templates, draw schedule |
 | `lender.js` | Lender budget PDF and Excel files |
-| `store.js` | Saving on the device and syncing with Supabase |
+| `storage.js` | Saving on the device and syncing with Supabase |
 | `sw.js` | Offline support. Bump `VERSION` when you change any file |
 | `vendor/` | jsPDF 2.5.1, jspdf-autotable 3.8.2, SheetJS 0.18.5, supabase-js 2 |
 
@@ -47,3 +51,13 @@ Excel/CSV exports. It shares the estimator's login and storage. Deals, presets a
 stored in the same `estimates` table with row ids prefixed `deals:`, `presets:` and `comments:`,
 so no database change is needed. Use "Analyze in Deal Desk" on a build estimate, or pick an
 estimate under "Start from" when creating a deal, to carry its costs, price and loan terms over.
+
+## Projects and vendors
+
+`projects.html` runs the build after the estimate: a dated schedule, budget against actual cost, bids and
+contracts with change orders, payments and lien waivers, draws, punch list and daily log. The vendor
+directory tracks contacts, insurance, workers' comp, license and W-9 status, and what each vendor is owed
+and has been paid. Use "Start project" on an estimate or a deal to carry its costs over.
+
+Projects and vendors are rows in the same `estimates` table, with ids prefixed `projects:` and `vendors:`,
+so no database change is needed. This repository is public: keep vendor lists and backups out of it.
