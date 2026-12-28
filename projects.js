@@ -43,7 +43,7 @@ async function boot() {
   await Store.init({
     onStatus: setSync,
     // Never redraw under someone's fingers; the open form saves into the latest copy.
-    onData() { if (loaded && !Store.needsLogin() && !$('#fdlg').open && !/^(INPUT|SELECT)$/.test((document.activeElement || {}).tagName) ) render(); else if (loaded) land.refresh(); },
+    onData() { if (loaded && !Store.needsLogin()) land.applyReports(); if (loaded && !Store.needsLogin() && !$('#fdlg').open && !/^(INPUT|SELECT)$/.test((document.activeElement || {}).tagName) ) render(); else if (loaded) land.refresh(); },
     onAuth() { if (loaded) out(); }
   });
   if (out()) return;
@@ -54,6 +54,7 @@ async function boot() {
 function route() {
   if (!loaded) return;
   if ($('#fdlg').open) $('#fdlg').close();
+  land.applyReports();
   const h = location.hash.slice(1);
   if (h.startsWith('p-')) { const [id, tab] = h.slice(2).split('/'); view = { page: 'project', id, tab: TABS.some(t => t[0] === tab) ? tab : 'overview' }; }
   else if (h.startsWith('v-')) view = { page: 'vendor', id: h.slice(2) };

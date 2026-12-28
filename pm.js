@@ -252,9 +252,82 @@
   const lotsToCsv = ls => csv([LCOLS.map(c => c[1])].concat(ls.map(l => LCOLS.map(([k]) =>
     k === 'dates' ? (l.dates || []).filter(d => !d.done).map(d => `${d.date} ${d.what}`).join('\n') : k === 'questions' ? (l.questions || []).filter(q => !q.done).map(q => q.q).join('\n') : l[k] ?? ''))));
 
+  /* ---------- Monday land report ----------
+     The scheduled report adds rows to `reports`; the app applies each one once. A value the owner typed is never
+     replaced: the report's value waits in lot.choices until they pick. Status, price cap, bid, homes, sale price
+     and notes belong to the owner, so a report can set them only on a lot it adds. */
+  const RFIELDS = { price: 'Price', county: 'County', parcel: 'Parcel', size: 'Lot size', source: 'Source', link: 'Link', fit: 'Fit', next: 'Next step' };
+  const RNUM = ['price', 'cap', 'bid', 'homes', 'sale'];
+  const same = (a, b) => String(a ?? '').trim() === String(b ?? '').trim();
+  const key = s => String(s ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+  // Only plain text and numbers get through; anything else in a report is ignored (undefined).
+  const clean = (k, v) => {
+    if (RNUM.includes(k)) { const x = typeof v === 'number' ? v : NaN; return isFinite(x) && x >= 0 ? x : undefined; }
+    if (typeof v !== 'string') return undefined;
+    const s = v.trim().slice(0, 4000);
+    return !s || (k === 'link' && !/^https?:\/\//i.test(s)) ? undefined : s;
+  };
+  const arr = v => Array.isArray(v) ? v.slice(0, 200) : [];
+  const dkey = d => 'd:' + d.date + ' ' + key(d.what), qkey = q => 'q:' + key(q);
+  // Marks the report's fields that were typed by hand, comparing against what was there before.
+  function markMine(l, before) {
+    for (const k of Object.keys(RFIELDS)) if (!same(l[k], (before || {})[k])) { (l.mine = l.mine || {})[k] = 1; if (l.choices) delete l.choices[k]; }
+  }
+  function addParts(l, c) {
+    const done = [], gone = new Set(l.gone || []);
+    l.dates = l.dates || []; l.questions = l.questions || [];
+    for (const d of arr(c.dates)) {
+      const what = clean('what', d && d.what), date = d && d.date; if (!what || toDay(date) == null || gone.has(dkey({ date, what }))) continue;
+      if (l.dates.some(x => x.date === date && key(x.what) === key(what))) continue;
+      const old = d.was && l.dates.find(x => !x.done && x.date === d.was && key(x.what) === key(what));
+      if (old) { old.date = date; done.push(`${what} moved to ${date}`); } else { l.dates.push({ id: uid('d'), date, what, done: '' }); done.push(`Deadline added: ${what}, ${date}`); }
+    }
+    for (const x of arr(c.questions)) {
+      const q = clean('q', x && x.q), a = clean('a', x && x.a); if (!q || gone.has(qkey(q))) continue;
+      const old = l.questions.find(y => key(y.q) === key(q));
+      if (!old) { l.questions.push({ id: uid('q'), q, a: a || '', done: a ? today() : '' }); done.push(`Question added: ${q}`); }
+      else if (a && !old.a && !old.done) { old.a = a; old.done = today(); done.push(`Answered: ${q}`); }
+    }
+    return done;
+  }
+  const hash = s => { let h = 5381; for (const ch of s) h = (h * 33 ^ ch.charCodeAt(0)) >>> 0; return h.toString(36); };
+  // Changes `lots` (id -> lot) in place. Returns the ids of the lots it changed, added and left for the owner to pick.
+  function applyReport(r, lots, now = Date.now()) {
+    const out = { changed: [], added: [], picks: [] };
+    for (const c of arr(r.changes)) {
+      const l = c && typeof c.id === 'string' && Object.hasOwn(lots, c.id) ? lots[c.id] : null; if (!l) continue;
+      const done = []; let pick = false;
+      for (const k of Object.keys(RFIELDS)) {
+        const v = clean(k, (c.set || {})[k]); if (v === undefined) continue;
+        if (same(l[k], v)) { if (l.choices) delete l.choices[k]; continue; }
+        if (l.kept && k in l.kept && same(l.kept[k], v)) continue;   // the owner already turned this value down
+        const blank = same(l[k], '');
+        if ((l.mine || {})[k] || !(blank || same(l[k], (c.was || {})[k]))) { (l.choices = l.choices || {})[k] = { v, date: r.date }; pick = true; continue; }
+        done.push(RNUM.includes(k) && !blank ? `${RFIELDS[k]}: $${n(l[k]).toLocaleString('en-US')} to $${v.toLocaleString('en-US')}` : `${RFIELDS[k]} updated`);
+        l[k] = v; if (l.choices) delete l.choices[k];
+      }
+      done.push(...addParts(l, c));
+      if (done.length) { (l.history = l.history || []).push({ at: now, status: 'Monday report', note: done.join('\n') }); out.changed.push(l.id); }
+      if (pick) out.picks.push(l.id);
+      if (done.length || pick) l.updated = now;
+    }
+    for (const a of arr(r.add)) {
+      const name = clean('name', a && a.name); if (!name) continue;
+      const pin = key(a.parcel).replace(/[^a-z0-9]/g, '');
+      if (Object.values(lots).some(l => key(l.name) === key(name) || (pin && key(l.parcel).replace(/[^a-z0-9]/g, '') === pin))) continue;
+      const v = { name: name.slice(0, 200) };
+      for (const k of [...Object.keys(RFIELDS), 'cap', 'homes', 'sale', 'notes']) { const x = clean(k, a[k]); if (x !== undefined) v[k] = x; }
+      // The id comes from the lot itself, so two devices applying the same report don't add it twice.
+      const l = newLot({ ...v, id: 'lr' + hash(key(name)) + hash(pin || r.id || ''), status: a.status === 'Watch' ? 'Watch' : 'Screening' });
+      l.created = l.updated = l.history[0].at = now; l.history[0].note = 'Added by the Monday report';
+      addParts(l, a); lots[l.id] = l; out.added.push(l.id);
+    }
+    return out;
+  }
+
   const vendorsToCsv = vs => csv([COLS.map(c => c[1])].concat(vs.map(v => COLS.map(([k]) => k === 'w9' ? (v.w9 ? 'Yes' : 'No') : v[k] || ''))));
 
-  const api = { n, uid, sum, today, addDays, diff, toDay, byStart, schedule, blank, fromEstimate, fromScratch, fromDeal, refreshFromEstimate, calc, contractTotal, isAwarded, laterTasks, shift, KINDS, VSTATUS, TRADES, compliance, vendorStats, csv, vendorsFromCsv, vendorsToCsv, LSTATUS, newLot, setLotStatus, lotInfo, lotsFromCsv, lotsToCsv };
+  const api = { n, uid, sum, today, addDays, diff, toDay, byStart, schedule, blank, fromEstimate, fromScratch, fromDeal, refreshFromEstimate, calc, contractTotal, isAwarded, laterTasks, shift, KINDS, VSTATUS, TRADES, compliance, vendorStats, csv, vendorsFromCsv, vendorsToCsv, LSTATUS, newLot, setLotStatus, lotInfo, lotsFromCsv, lotsToCsv, RFIELDS, applyReport, markMine, dkey, qkey };
   g.PM = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
