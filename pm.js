@@ -1,4 +1,4 @@
-/* Step One projects and vendors: schedule, budget and compliance math, starting schedules.
+/* Step One projects, vendors and land: schedule, budget and compliance math, starting schedules, lot pipeline.
    Plain script: defines window.PM (also module.exports for tests). Depends on calc.js. */
 (function (g) {
   const E = g.Est || require('./calc.js');
@@ -209,9 +209,52 @@
       return v;
     }).filter(v => v.company);
   }
+  /* ---------- land ---------- */
+  const LSTATUS = ['Watch', 'Screening', 'Blocked', 'Offer drafted', 'Bid or offer in', 'Under contract', 'Bought', 'Lost', 'Passed'];
+  const LCLOSED = ['Bought', 'Lost', 'Passed'];
+  function newLot(v) {
+    const now = Date.now(), status = v.status || 'Screening';
+    return { id: uid('l'), name: '', county: '', price: '', cap: '', dates: [], questions: [], created: now, updated: now, ...v, status, history: [{ at: now, status, note: '' }] };
+  }
+  function setLotStatus(l, status, note) {
+    if (l.status === status) return;
+    l.status = status; (l.history = l.history || []).push({ at: Date.now(), status, note: note || '' });
+  }
+  // What still needs attention on a lot. A closed lot has no deadlines or questions left to chase.
+  function lotInfo(l) {
+    const open = !LCLOSED.includes(l.status), set = v => v !== '' && v != null;
+    const dates = open ? (l.dates || []).filter(d => !d.done && toDay(d.date) != null).sort((a, b) => a.date.localeCompare(b.date)) : [];
+    const ask = set(l.bid) ? l.bid : l.price;
+    return { open, dates, next: dates[0] || null, ask, questions: open ? (l.questions || []).filter(q => !q.done).length : 0, over: open && set(l.cap) && set(ask) && n(ask) > n(l.cap) };
+  }
+  const LCOLS = [
+    ['name', 'Lot', /^(lot|lot \/ opportunity|lot or opportunity|address|property|name)$/], ['county', 'County, state', /^(county, state|county|market)$/], ['parcel', 'Parcel or PIN', /^(parcel or pin|parcel|pin|parcel id|apn)$/], ['status', 'Status', /^status$/],
+    ['price', 'Price or min bid ($)', /^(price or min bid|price or minimum bid|price|asking price|min bid|minimum bid)( \(\$\))?$/], ['cap', 'Price cap ($)', /^(price cap|cap|max bid|maximum bid|max price)( \(\$\))?$/], ['bid', 'Your bid or offer ($)', /^(your bid or offer|bid|offer|your bid)( \(\$\))?$/],
+    ['homes', 'Homes that fit', /^(homes that fit|homes|number of homes)$/], ['sale', 'Expected sale price per home ($)', /^(expected sale price per home|sale price|expected sale price)( \(\$\))?$/], ['size', 'Lot size', /^(lot size|size|acres|acreage)$/],
+    ['source', 'Source', /^source$/], ['link', 'Link', /^(link|url|listing)$/], ['fit', 'Fit', /^(fit|fit vs\. buy box|fit vs buy box)$/], ['next', 'Next step', /^next steps?$/], ['notes', 'Notes', /^(notes?|comments?)$/],
+    ['dates', 'Deadlines', /^(deadlines?|dates|key dates)$/], ['questions', 'Open questions', /^(open questions?|questions?)$/]
+  ];
+  // Deadlines are one per line, "2027-01-08 Tax sale". Open questions are one per line.
+  function lotsFromCsv(text) {
+    const rows = parseCsv(text), head = (rows.shift() || []).map(h => h.trim().toLowerCase());
+    const at = LCOLS.map(([k, , re]) => [k, head.findIndex(h => re.test(h))]).filter(x => x[1] >= 0);
+    if (!at.some(x => x[0] === 'name')) return null;
+    const lines = s => (s || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+    return rows.map(r => {
+      const v = {}; for (const [k, i] of at) v[k] = (r[i] || '').trim();
+      for (const k of ['price', 'cap', 'bid', 'homes', 'sale']) if (k in v) { const x = parseFloat(v[k].replace(/[$,\s]/g, '')); v[k] = isFinite(x) && x >= 0 ? x : ''; }
+      v.status = LSTATUS.find(s => s.toLowerCase() === String(v.status || '').toLowerCase()) || 'Screening';
+      v.dates = lines(v.dates).map(x => { const m = x.match(/^(\S+?):?\s+(.+)$/), d = m && anyDate(m[1]); return d ? { id: uid('d'), date: d, what: m[2], done: '' } : null; }).filter(Boolean);
+      v.questions = lines(v.questions).map(q => ({ id: uid('q'), q, a: '', done: '' }));
+      return v;
+    }).filter(v => v.name);
+  }
+  const lotsToCsv = ls => csv([LCOLS.map(c => c[1])].concat(ls.map(l => LCOLS.map(([k]) =>
+    k === 'dates' ? (l.dates || []).filter(d => !d.done).map(d => `${d.date} ${d.what}`).join('\n') : k === 'questions' ? (l.questions || []).filter(q => !q.done).map(q => q.q).join('\n') : l[k] ?? ''))));
+
   const vendorsToCsv = vs => csv([COLS.map(c => c[1])].concat(vs.map(v => COLS.map(([k]) => k === 'w9' ? (v.w9 ? 'Yes' : 'No') : v[k] || ''))));
 
-  const api = { n, uid, sum, today, addDays, diff, toDay, byStart, schedule, blank, fromEstimate, fromScratch, fromDeal, refreshFromEstimate, calc, contractTotal, isAwarded, laterTasks, shift, KINDS, VSTATUS, TRADES, compliance, vendorStats, csv, vendorsFromCsv, vendorsToCsv };
+  const api = { n, uid, sum, today, addDays, diff, toDay, byStart, schedule, blank, fromEstimate, fromScratch, fromDeal, refreshFromEstimate, calc, contractTotal, isAwarded, laterTasks, shift, KINDS, VSTATUS, TRADES, compliance, vendorStats, csv, vendorsFromCsv, vendorsToCsv, LSTATUS, newLot, setLotStatus, lotInfo, lotsFromCsv, lotsToCsv };
   g.PM = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

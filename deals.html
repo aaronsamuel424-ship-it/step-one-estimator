@@ -347,6 +347,7 @@ h1, h2 { font-family: "Playfair Display", Georgia, serif; }
 <header class="sohead"><div class="bar">
   <a class="sobrand" href="index.html#list" aria-label="Step One estimates"><img src="mark.png" alt=""><div><div class="word">STEP ONE</div><div class="sub">Deal Desk</div></div></a>
   <nav class="nav" aria-label="Sections">
+    <a href="projects.html#land">Land</a>
     <a href="index.html#list">Estimates</a>
     <a href="#deals" id="nav-deals">Deals</a>
     <a href="#compare" id="nav-compare">Compare</a>
@@ -1143,6 +1144,7 @@ function buildProposal(P) {
     if (h.indexOf('deal-') === 0) { state.view = 'deal'; state.dealId = h.slice(5); if (state.dealId !== prevDeal) { state.sid = null; state.presetOpen = false; } }
     else if (h === 'compare') { state.view = 'compare'; state.dealId = null; }
     else if (h.indexOf('new-est-') === 0) { fromEstimate(h.slice(8)); return; }
+    else if (h.indexOf('new-lot-') === 0) { fromLot(h.slice(8)); return; }
     else { state.view = 'list'; state.dealId = null; }
     render();
   }
@@ -1791,10 +1793,36 @@ function buildProposal(P) {
     state.deals[id] = doc; writeNow('deals', id, doc);
     history.replaceState(null, '', '#deal-' + id); route();
   }
+  // From the Land page: "<lot id>?name&from&homes&land&sale". The deal keeps the lot's id. It is not linked to the
+  // estimate it copied costs from, because that estimate is usually a house plan priced for another lot.
+  function fromLot(arg) {
+    var at = arg.indexOf('?'), lid = at < 0 ? arg : arg.slice(0, at), q = new URLSearchParams(at < 0 ? '' : arg.slice(at + 1)), lot = Store.col('lots')[lid];
+    if (!lot) { history.replaceState(null, '', '#deals'); route(); setSync('error', 'That lot is not on this device yet'); return; }
+    var from = q.get('from') || '', num = function (k) { return q.get(k) ? parseFloat(q.get(k)) : NaN; };
+    var homes = Math.max(1, Math.round(num('homes')) || 1), land = num('land'), sale = num('sale');
+    var pre = from.indexOf('preset:') === 0 && Store.col('presets')[from.slice(7)], est = from.indexOf('est:') === 0 && Store.ests[from.slice(4)];
+    var inputs, src;
+    if (pre) { inputs = Object.assign(clone(DEFAULTS.sale), clone(pre.inputs), { units: homes }); src = 'the preset "' + pre.name + '"'; }
+    else {
+      // Work the lot into a copy of the estimate first, so shared costs and monthly overhead follow the number of homes.
+      var tpl = Store.tpl.dev || {}, std = Est.devTemplate();
+      var e = clone(est || Object.assign({ type: 'dev' }, std, { sections: tpl.sections || std.sections, fin: Object.assign({}, std.fin, tpl.fin) }));
+      e.homes = homes; e.fin = e.fin || {}; if (isFinite(land)) e.fin.price = land; if (isFinite(sale)) e.fin.sale = sale;
+      inputs = Object.assign(clone(DEFAULTS.sale), Est.dealInputs(e)); src = est ? 'the estimate "' + estName(est) + '"' : 'the starting figures for a new build';
+    }
+    if (isFinite(land)) inputs.land = land;
+    if (isFinite(sale)) inputs.price = sale;
+    var doc = makeDoc('sale', q.get('name') || lot.name, inputs), id = newId(); doc.lotId = lid;
+    doc.notes = [[lot.county, lot.parcel && 'Parcel ' + lot.parcel, lot.source].filter(Boolean).join('. '), 'Building costs and loan terms copied from ' + src + '. Check site work, fees and the sale price for this lot.'].filter(Boolean).join('\n');
+    state.deals[id] = doc; writeNow('deals', id, doc);
+    history.replaceState(null, '', '#deal-' + id); route();
+  }
   function renderEstLink() {
     var el = $('#est-link'), d = curDeal(); if (!el) return;
     if (!d) { el.innerHTML = ''; return; }
     var pj = dealProject(d), start = '<button class="btn sm" type="button" data-act="projOpen" data-w>' + (pj ? 'Open project' : 'Start project') + '</button>';
+    var lot = d.lotId && Store.col('lots')[d.lotId];
+    if (lot) start = '<span class="chip">Lot</span><a href="projects.html#l-' + esc(lot.id) + '">' + esc(lot.name) + '</a>' + start;
     if (!d.estId) { el.innerHTML = '<div class="estlink">' + start + '</div>'; return; }
     var e = Store.ests[d.estId];
     el.innerHTML = e ? '<div class="estlink"><span class="chip">Linked estimate</span><a href="index.html#e-' + esc(e.id) + '">' + esc(estName(e)) + '</a>' +
@@ -1817,6 +1845,7 @@ function buildProposal(P) {
       if (e) { p = PM.fromEstimate(e, PM.today()); p.dealId = state.dealId; }
       else p = PM.fromDeal({ id: state.dealId, name: d.name, homes: i.units, months: (i.pre || 0) + (i.build || 0), lines: [
         ['Site work', m.hsite], ['Vertical construction', m.hvert], ['Design, engineering and soft costs', m.softamt], ['Impact and tap fees', m.impactamt], ['Contingency', m.hcontamt]] });
+      var lot = d.lotId && Store.col('lots')[d.lotId]; if (lot && !p.address) p.address = [lot.name, lot.county].filter(Boolean).join(', ');
       Store.putDoc('projects', p.id, p);
     }
     location.href = 'projects.html#p-' + p.id;

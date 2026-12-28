@@ -1,4 +1,5 @@
-/* Step One projects and vendors: screens and editing. Depends on storage.js, calc.js and pm.js. */
+/* Step One projects and vendors: screens and editing, and the page's shared helpers and routing.
+   Depends on storage.js, calc.js, pm.js and land.js (the Land screens). */
 {
 const M = window.PM, n = M.n;
 const app = document.getElementById('app');
@@ -34,7 +35,7 @@ function setSync(t) {
 }
 $('#sync').addEventListener('click', () => { if ($('#sync').classList.contains('bad') && Store.lastError) ask('Sync problem', Store.lastError, 'Try again').then(y => y && Store.sync()); });
 $('#acct').addEventListener('click', async () => {
-  if (!await ask(`Signed in as ${Store.email}`, Store.hasPending ? 'Some changes have not synced yet. Sign out anyway? Unsynced changes on this device will be lost.' : 'Sign out on this device? Your projects and vendors stay saved in your account.', 'Sign out')) return;
+  if (!await ask(`Signed in as ${Store.email}`, Store.hasPending ? 'Some changes have not synced yet. Sign out anyway? Unsynced changes on this device will be lost.' : 'Sign out on this device? Your work stays saved in your account.', 'Sign out')) return;
   await Store.signOut(); location.replace('index.html');
 });
 const out = () => { if (Store.needsLogin() || Store.recovering) { location.replace('index.html'); return true; } return false; };
@@ -42,7 +43,7 @@ async function boot() {
   await Store.init({
     onStatus: setSync,
     // Never redraw under someone's fingers; the open form saves into the latest copy.
-    onData() { if (loaded && !Store.needsLogin() && !$('#fdlg').open && !/^(INPUT|SELECT)$/.test((document.activeElement || {}).tagName) ) render(); },
+    onData() { if (loaded && !Store.needsLogin() && !$('#fdlg').open && !/^(INPUT|SELECT)$/.test((document.activeElement || {}).tagName) ) render(); else if (loaded) land.refresh(); },
     onAuth() { if (loaded) out(); }
   });
   if (out()) return;
@@ -57,16 +58,21 @@ function route() {
   if (h.startsWith('p-')) { const [id, tab] = h.slice(2).split('/'); view = { page: 'project', id, tab: TABS.some(t => t[0] === tab) ? tab : 'overview' }; }
   else if (h.startsWith('v-')) view = { page: 'vendor', id: h.slice(2) };
   else if (h === 'vendors') view = { page: 'vendors' };
+  else if (h.startsWith('l-')) view = { page: 'lot', id: h.slice(2) };
+  else if (h === 'land') view = { page: 'land' };
   else view = { page: 'projects' };
   render();
   if (h.startsWith('new-est-')) { history.replaceState(null, '', '#projects'); newProject(h.slice(8)); }
 }
 addEventListener('hashchange', () => { route(); scrollTo(0, 0); });
 function render() {
-  const v = /^vendor/.test(view.page);
-  $('#nav-p').toggleAttribute('aria-current', false); $('#nav-v').toggleAttribute('aria-current', false);
-  $(v ? '#nav-v' : '#nav-p').setAttribute('aria-current', 'page');
-  document.title = (v ? 'Vendors' : 'Projects') + ' · Step One';
+  const v = /^vendor/.test(view.page), l = /^(land|lot)$/.test(view.page);
+  for (const id of ['#nav-l', '#nav-p', '#nav-v']) $(id).removeAttribute('aria-current');
+  $(l ? '#nav-l' : v ? '#nav-v' : '#nav-p').setAttribute('aria-current', 'page');
+  document.title = (l ? 'Land' : v ? 'Vendors' : 'Projects') + ' · Step One';
+  $('#sub').textContent = l ? 'Land pipeline' : 'Projects and vendors';
+  if (l) return land.render(view.id);
+  land.leave();
   if (view.page === 'project') return P() ? renderProject() : gone('project', '#projects');
   if (view.page === 'vendor') return vendor(view.id) ? renderVendor() : gone('vendor', '#vendors');
   if (v) return renderVendors();
@@ -558,6 +564,7 @@ function saveFile(name, data) {
   a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000); toast('Saved to your downloads.');
 }
+const land = window.LandScreens({ $, app, esc, money, day, pill, pl, form, ask, toast, saveFile, render, gone });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 boot();
 }

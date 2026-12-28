@@ -541,7 +541,7 @@ app.addEventListener('change', async ev => {
   try {
     const n = Store.restore(await t.files[0].text());
     const pl = (k, w) => `${k} ${w}${k > 1 ? 's' : ''}`;
-    const parts = [n.estimates && pl(n.estimates, 'estimate'), n.deals && pl(n.deals, 'deal'), n.presets && pl(n.presets, 'preset'), n.projects && pl(n.projects, 'project'), n.vendors && pl(n.vendors, 'vendor')].filter(Boolean);
+    const parts = [n.estimates && pl(n.estimates, 'estimate'), n.deals && pl(n.deals, 'deal'), n.presets && pl(n.presets, 'preset'), n.projects && pl(n.projects, 'project'), n.vendors && pl(n.vendors, 'vendor'), n.lots && pl(n.lots, 'lot')].filter(Boolean);
     renderList(); toast(parts.length ? `Restored ${parts.join(', ')}.` : 'Nothing new in that backup.');
   } catch (x) { toast('That file is not a Step One backup.'); }
   t.value = '';

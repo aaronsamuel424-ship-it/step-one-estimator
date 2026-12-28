@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Projects · Step One</title>
-<meta name="description" content="Project and vendor management for Step One single-family homes.">
+<meta name="description" content="Land pipeline, project and vendor management for Step One single-family homes.">
 <meta name="theme-color" content="#1c1c1c">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/favicon-32.png" sizes="32x32">
@@ -66,6 +66,8 @@
 .over{color:var(--bad);font-weight:600}
 .prow{grid-template-columns:minmax(0,2fr) repeat(4,minmax(0,1fr));text-decoration:none;color:inherit}
 .vrow{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1.3fr) minmax(0,.7fr)}
+.lrow{grid-template-columns:minmax(0,2.2fr) 1.1fr .8fr 1.3fr .8fr;text-decoration:none;color:inherit}
+.lrow .nm,.lrow .ad{overflow-wrap:anywhere}.lrow .ad .pill{margin-inline-end:4px}
 .prog{height:8px;border-radius:5px;background:var(--line);overflow:hidden;margin-top:6px;max-width:260px}
 .prog i{display:block;height:100%;background:var(--grad)}
 .contact{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
@@ -84,7 +86,8 @@ dt{color:var(--mute)}dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
  .head h1{flex-basis:200px}.head .acts{flex:none}
  .cols{grid-template-columns:minmax(0,1fr)}
  .task{grid-template-columns:44px minmax(0,1fr) auto}.task .gwrap{display:none}
- .prow,.vrow{grid-template-columns:1fr 1fr}
+ .prow,.vrow,.lrow{grid-template-columns:1fr 1fr}
+ .facts{grid-template-columns:minmax(0,1fr);gap:0}.facts dd{margin-bottom:10px}
  .prow>div:first-child,.vrow>div:first-child,.vrow>div:nth-child(3){grid-column:1/-1}
  .head .acts{margin-inline-start:0}
  .money:not(.indent){grid-template-columns:minmax(0,1fr) auto}
@@ -100,12 +103,12 @@ dt{color:var(--mute)}dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
 </head>
 <body>
 <header><div class="bar">
-  <a class="brand" href="#projects" aria-label="Projects home"><img src="mark.png" alt=""><div><div class="word">STEP ONE</div><div class="sub">Projects and vendors</div></div></a>
-  <nav class="tabs" aria-label="Sections"><a href="index.html#list">Estimates</a><a href="deals.html#deals">Deal Desk</a><a href="#projects" id="nav-p">Projects</a><a href="#vendors" id="nav-v">Vendors</a></nav>
+  <a class="brand" href="#projects" aria-label="Projects home"><img src="mark.png" alt=""><div><div class="word">STEP ONE</div><div class="sub" id="sub">Projects and vendors</div></div></a>
+  <nav class="tabs" aria-label="Sections"><a href="#land" id="nav-l">Land</a><a href="index.html#list">Estimates</a><a href="deals.html#deals">Deal Desk</a><a href="#projects" id="nav-p">Projects</a><a href="#vendors" id="nav-v">Vendors</a></nav>
   <span id="sync" role="status">Loading…</span>
   <button id="acct" hidden>Account</button>
 </div></header>
-<main id="app"><div class="load">Loading your projects…</div></main>
+<main id="app"><div class="load">Loading…</div></main>
 <dialog id="dlg"><h3 id="dlgT"></h3><p id="dlgB" class="note"></p><div class="acts"><button id="dlgNo">Cancel</button><button id="dlgYes" class="pri">OK</button></div></dialog>
 <dialog id="fdlg" aria-labelledby="fT"><h3 id="fT"></h3><form id="fF" novalidate><p id="fN" class="note"></p><div class="grid" id="fG"></div><p id="fE" class="lerr" role="alert"></p><div class="acts"><button type="button" class="ghost danger" id="fDel">Delete</button><button type="button" id="fNo">Cancel</button><button type="submit" class="pri" id="fYes">Save</button></div></form></dialog>
 <div class="toast" id="toast" role="status"></div>
@@ -114,6 +117,7 @@ dt{color:var(--mute)}dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
 <script src="storage.js"></script>
 <script src="calc.js"></script>
 <script src="pm.js"></script>
+<script src="land.js"></script>
 <script src="projects.js"></script>
 </body>
 </html>
