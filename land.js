@@ -16,7 +16,10 @@ const duePill = d => { const k = M.diff(M.today(), d); return k < 0 ? pill('Past
 const dealsFor = id => Object.entries(Store.col('deals')).filter(([, d]) => d && d.lotId === id).sort((a, b) => (b[1].updatedAt || 0) - (a[1].updatedAt || 0));
 
 /* ---------- Monday report ---------- */
-const picksOf = l => Object.keys(l.choices || {}).filter(k => M.RFIELDS[k]);
+// A pick is for one of the report's fields, or for the date of a deadline that is still open.
+const pickDate = (l, k) => (l.dates || []).find(d => !d.done && M.pickKey(d) === k);
+const picksOf = l => Object.keys(l.choices || {}).filter(k => M.RFIELDS[k] || pickDate(l, k));
+const pickOf = (l, k) => { const d = pickDate(l, k), c = l.choices[k]; return d ? { t: 'Deadline: ' + d.what, now: day(d.date, 1), rep: day(c.v, 1) } : { t: M.RFIELDS[k], now: pickVal(k, l[k]), rep: pickVal(k, c.v) }; };
 // Applies reports that have arrived. Waits while a form is open, so the form can't save over a change it never showed.
 function applyReports() {
   if ($('#fdlg').open) return;
@@ -88,7 +91,7 @@ function renderLot() {
     ${room == null ? '' : `<div><span class="k">${room < 0 ? 'Over the cap' : 'Under the cap by'}</span><b class="${room < 0 ? 'no' : 'ok'}">${money(Math.abs(room))}</b>${has(l.bid) ? '<small>at your bid</small>' : ''}</div>`}
     <div><span class="k">Next deadline</span><b class="${i.next && i.next.date < M.today() ? 'no' : ''}">${i.next ? day(i.next.date) : '–'}</b>${i.next ? `<small>${when(i.next.date)}</small>` : ''}</div>
   </div>
-  ${picksOf(l).length ? `<section class="card"><h2>Monday report found something different</h2><p class="note">You typed these yourself, or they changed after the report ran, so nothing was replaced.</p>${picksOf(l).map(k => `<div class="pick"><p><b>${M.RFIELDS[k]}</b><br>Now: ${esc(pickVal(k, l[k]))}<br>Report, ${day(l.choices[k].date, 1)}: ${esc(pickVal(k, l.choices[k].v))}</p><div class="acts"><button data-l="use" data-id="${k}">Use the report's</button><button data-l="keep" data-id="${k}">Keep mine</button></div></div>`).join('')}</section>` : ''}
+  ${picksOf(l).length ? `<section class="card"><h2>Monday report found something different</h2><p class="note">You typed these yourself, or they changed after the report ran, so nothing was replaced.</p>${picksOf(l).map(k => [k, pickOf(l, k)]).map(([k, p]) => `<div class="pick"><p><b>${esc(p.t)}</b><br>Now: ${esc(p.now)}<br>Report, ${day(l.choices[k].date, 1)}: ${esc(p.rep)}</p><div class="acts"><button data-l="use" data-id="${esc(k)}">Use the report's</button><button data-l="keep" data-id="${esc(k)}">Keep mine</button></div></div>`).join('')}</section>` : ''}
   ${l.next ? `<section class="card"><h2>Next step</h2><p class="logtext">${esc(l.next)}</p></section>` : ''}
   <div class="cols">
     <section class="card"><h2>Deadlines</h2>${dates.map(d => `<div class="item task${d.done ? ' done' : ''}">${tick('data-ddone', d, d.what)}<button class="open" data-l="date" data-id="${esc(d.id)}"><span class="tn">${esc(d.what)}</span><small>${day(d.date, 1)}</small></button><span class="side">${d.done ? pill('Done', 'good') : i.open ? duePill(d.date) : ''}</span></div>`).join('') || '<p class="note">No deadlines yet. Add the bid, application or closing dates.</p>'}
@@ -134,7 +137,7 @@ function part(list, id, what, fields, after) {
       const l = lot(lid); if (!l) return;
       const a = l[list] = l[list] || []; let y = id && a.find(z => z.id === id); const old = y ? { ...y } : null;
       if (y) Object.assign(y, v); else a.push(y = { id: M.uid(list[0]), done: '', ...v });
-      if (after) after(y, old);
+      if (after) after(y, old, l);
       saveL(l);
     },
     del: x ? async () => {
@@ -197,11 +200,14 @@ app.addEventListener('click', async ev => {
   if (a === 'lot') return lotForm(id);
   if (a === 'csv') return saveFile('step-one-lots.csv', M.lotsToCsv(lots()));
   const l = cur && lot(cur); if (!l) return;
-  if (a === 'date') return part('dates', id, 'deadline', [{ k: 'what', l: 'What is due', full: 1, req: 1, list: ['Application deadline', 'Bid deadline', 'Bid opening', 'Tax sale', 'Upset bid deadline', 'Due diligence ends', 'Closing'] }, { k: 'date', l: 'Date', t: 'date', req: 1 }]);
+  if (a === 'date') return part('dates', id, 'deadline', [{ k: 'what', l: 'What is due', full: 1, req: 1, list: ['Application deadline', 'Bid deadline', 'Bid opening', 'Tax sale', 'Upset bid deadline', 'Due diligence ends', 'Closing'] }, { k: 'date', l: 'Date', t: 'date', req: 1 }],
+    (y, old, l) => { if (!old || old.date !== y.date || old.what !== y.what) { y.mine = 1; if (l.choices) delete l.choices[M.pickKey(y)]; } });
   if (a === 'question') return part('questions', id, 'question', [{ k: 'q', l: 'Question', full: 1, req: 1 }, { k: 'a', l: 'Answer', t: 'area' }], (y, old) => { if (y.a && !(old && old.a)) y.done = M.today(); });
   if (a === 'use' || a === 'keep') {
-    const c = l.choices && l.choices[id]; if (!c || !M.RFIELDS[id]) return;
-    if (a === 'use') { l[id] = c.v; if (l.mine) delete l.mine[id]; } else { (l.mine = l.mine || {})[id] = 1; (l.kept = l.kept || {})[id] = c.v; }
+    const c = l.choices && l.choices[id]; if (!c || !picksOf(l).includes(id)) return;
+    const d = pickDate(l, id);
+    if (d) { if (a === 'use') { d.date = c.v; d.mine = 0; } else { d.mine = 1; (l.kept = l.kept || {})[id] = c.v; } }
+    else if (a === 'use') { l[id] = c.v; if (l.mine) delete l.mine[id]; } else { (l.mine = l.mine || {})[id] = 1; (l.kept = l.kept || {})[id] = c.v; }
     delete l.choices[id]; saveL(l); return render();
   }
   if (a === 'start') return startDeal();

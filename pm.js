@@ -254,7 +254,7 @@
 
   /* ---------- Monday land report ----------
      The scheduled report adds rows to `reports`; the app applies each one once. A value the owner typed is never
-     replaced: the report's value waits in lot.choices until they pick. Status, price cap, bid, homes, sale price
+     replaced: the report's value waits in lot.choices until they pick (a deadline's under date:<id>). Status, price cap, bid, homes, sale price
      and notes belong to the owner, so a report can set them only on a lot it adds. */
   const RFIELDS = { price: 'Price', county: 'County', parcel: 'Parcel', size: 'Lot size', source: 'Source', link: 'Link', fit: 'Fit', next: 'Next step' };
   const RNUM = ['price', 'cap', 'bid', 'homes', 'sale'];
@@ -273,14 +273,26 @@
   function markMine(l, before) {
     for (const k of Object.keys(RFIELDS)) if (!same(l[k], (before || {})[k])) { (l.mine = l.mine || {})[k] = 1; if (l.choices) delete l.choices[k]; }
   }
-  function addParts(l, c) {
-    const done = [], gone = new Set(l.gone || []);
+  // A deadline the owner typed or changed. Ones saved before `mine` existed are theirs unless they came in with the
+  // lot's import, which gave the deadline (time in its id) and the lot the same moment.
+  const mineDate = (l, d) => 'mine' in d ? !!d.mine : !(Math.abs(parseInt(String(d.id).slice(1, 9), 36) - l.created) < 2000);
+  const pickKey = d => 'date:' + d.id;
+  function addParts(l, c, on) {
+    let pick = false; const done = [], gone = new Set(l.gone || []);
     l.dates = l.dates || []; l.questions = l.questions || [];
     for (const d of arr(c.dates)) {
       const what = clean('what', d && d.what), date = d && d.date; if (!what || toDay(date) == null || gone.has(dkey({ date, what }))) continue;
-      if (l.dates.some(x => x.date === date && key(x.what) === key(what))) continue;
-      const old = d.was && l.dates.find(x => !x.done && x.date === d.was && key(x.what) === key(what));
-      if (old) { old.date = date; done.push(`${what} moved to ${date}`); } else { l.dates.push({ id: uid('d'), date, what, done: '' }); done.push(`Deadline added: ${what}, ${date}`); }
+      const alike = l.dates.filter(x => key(x.what) === key(what)), at = alike.find(x => x.date === date);
+      if (at) { if (l.choices) delete l.choices[pickKey(at)]; continue; }
+      if (d.was && gone.has(dkey({ date: d.was, what }))) continue;
+      const open = d.was ? alike.filter(x => !x.done) : [], old = open.find(x => x.date === d.was);
+      // Typed by the owner, or changed since the report read it: leave the date alone and ask.
+      const own = old ? mineDate(l, old) && old : open.length === 1 && open[0];
+      if (own) {
+        const k = pickKey(own); if (l.kept && l.kept[k] === date) continue;
+        (l.choices = l.choices || {})[k] = { v: date, date: on }; pick = true;
+      } else if (old) { old.date = date; done.push(`${what} moved to ${date}`); }
+      else { l.dates.push({ id: uid('d'), date, what, done: '', mine: 0 }); done.push(`Deadline added: ${what}, ${date}`); }
     }
     for (const x of arr(c.questions)) {
       const q = clean('q', x && x.q), a = clean('a', x && x.a); if (!q || gone.has(qkey(q))) continue;
@@ -288,7 +300,7 @@
       if (!old) { l.questions.push({ id: uid('q'), q, a: a || '', done: a ? today() : '' }); done.push(`Question added: ${q}`); }
       else if (a && !old.a && !old.done) { old.a = a; old.done = today(); done.push(`Answered: ${q}`); }
     }
-    return done;
+    return { done, pick };
   }
   const hash = s => { let h = 5381; for (const ch of s) h = (h * 33 ^ ch.charCodeAt(0)) >>> 0; return h.toString(36); };
   // Changes `lots` (id -> lot) in place. Returns the ids of the lots it changed, added and left for the owner to pick.
@@ -306,7 +318,7 @@
         done.push(RNUM.includes(k) && !blank ? `${RFIELDS[k]}: $${n(l[k]).toLocaleString('en-US')} to $${v.toLocaleString('en-US')}` : `${RFIELDS[k]} updated`);
         l[k] = v; if (l.choices) delete l.choices[k];
       }
-      done.push(...addParts(l, c));
+      const parts = addParts(l, c, r.date); done.push(...parts.done); pick = pick || parts.pick;
       if (done.length) { (l.history = l.history || []).push({ at: now, status: 'Monday report', note: done.join('\n') }); out.changed.push(l.id); }
       if (pick) out.picks.push(l.id);
       if (done.length || pick) l.updated = now;
@@ -327,7 +339,7 @@
 
   const vendorsToCsv = vs => csv([COLS.map(c => c[1])].concat(vs.map(v => COLS.map(([k]) => k === 'w9' ? (v.w9 ? 'Yes' : 'No') : v[k] || ''))));
 
-  const api = { n, uid, sum, today, addDays, diff, toDay, byStart, schedule, blank, fromEstimate, fromScratch, fromDeal, refreshFromEstimate, calc, contractTotal, isAwarded, laterTasks, shift, KINDS, VSTATUS, TRADES, compliance, vendorStats, csv, vendorsFromCsv, vendorsToCsv, LSTATUS, newLot, setLotStatus, lotInfo, lotsFromCsv, lotsToCsv, RFIELDS, applyReport, markMine, dkey, qkey };
+  const api = { n, uid, sum, today, addDays, diff, toDay, byStart, schedule, blank, fromEstimate, fromScratch, fromDeal, refreshFromEstimate, calc, contractTotal, isAwarded, laterTasks, shift, KINDS, VSTATUS, TRADES, compliance, vendorStats, csv, vendorsFromCsv, vendorsToCsv, LSTATUS, newLot, setLotStatus, lotInfo, lotsFromCsv, lotsToCsv, RFIELDS, applyReport, markMine, dkey, qkey, pickKey };
   g.PM = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
