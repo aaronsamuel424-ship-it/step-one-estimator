@@ -1,18 +1,22 @@
-/* Step One: storage and sync for estimates, the Deal Desk, projects and vendors.
+/* Step One: storage and sync for estimates, the Deal Desk, projects, vendors and land.
    Every change is saved on this device first, then uploaded to Supabase when
    the app is set up for sync (config.js), signed in and online.
    All collections share one table: an estimate's row id is its own id, and any
    other document's row id is "collection:id".
-   Projects and vendors have their own device storage keys. A copy of the app from
-   before they existed, still open in another tab, rewrites the first two keys with
-   only the collections it knows, and would treat the rest as deleted. */
+   Collections added later have their own device storage keys. A copy of the app from
+   before they existed, still open in another tab, rewrites the keys it knows with
+   only the collections it knows, and would treat the rest as deleted. So give each
+   new collection a new entry in EXTRA instead of adding it to an existing one. */
 {
 const KEY = 'stepone-estimator-v1';
 const PKEY = 'stepone-estimator-pending-v1';
-const KEY2 = 'stepone-manage-v1';
-const PKEY2 = 'stepone-manage-pending-v1';
-const COLLS2 = ['projects', 'vendors'];
-const COLLS = ['estimates', 'deals', 'presets', 'comments', ...COLLS2];
+const BASE = ['deals', 'presets', 'comments'];
+const EXTRA = [
+  { key: 'stepone-manage-v1', pkey: 'stepone-manage-pending-v1', colls: ['projects', 'vendors'] },
+  { key: 'stepone-land-v1', pkey: 'stepone-land-pending-v1', colls: ['lots'] }
+];
+const COLLS = ['estimates', ...BASE, ...EXTRA.flatMap(x => x.colls)];
+const KEYS = [KEY, PKEY, ...EXTRA.flatMap(x => [x.key, x.pkey])];
 const cfg = window.STEP_ONE_CONFIG || {};
 const cloud = !!(cfg.supabaseUrl && cfg.supabaseAnonKey && window.supabase);
 
@@ -40,20 +44,23 @@ function readLocal() {
   try {
     const d = JSON.parse(localStorage.getItem(KEY) || '{}');
     fill(ests, d.ests); fill(tpl, d.tpl);
-    const d2 = JSON.parse(localStorage.getItem(KEY2) || '{}');
-    for (const c of COLLS) if (c !== 'estimates') fill(cols[c], COLLS2.includes(c) ? d2[c] : (d.cols || {})[c]);
+    for (const c of BASE) fill(cols[c], (d.cols || {})[c]);
     const p = JSON.parse(localStorage.getItem(PKEY) || '{}');
-    pending = { ...(p.items || {}), ...JSON.parse(localStorage.getItem(PKEY2) || '{}') }; tplPending = !!p.tpl;
+    pending = { ...(p.items || {}) }; tplPending = !!p.tpl;
+    for (const x of EXTRA) {
+      const dx = JSON.parse(localStorage.getItem(x.key) || '{}');
+      for (const c of x.colls) fill(cols[c], dx[c]);
+      Object.assign(pending, JSON.parse(localStorage.getItem(x.pkey) || '{}'));
+    }
   } catch (e) {}
 }
 function writeLocal() {
   try {
-    const rest = {}, rest2 = {}, items = {}, items2 = {};
-    for (const c of COLLS) if (c !== 'estimates') (COLLS2.includes(c) ? rest2 : rest)[c] = cols[c];
-    for (const [rid, op] of Object.entries(pending)) (COLLS2.includes(parse(rid)[0]) ? items2 : items)[rid] = op;
+    const pick = cs => Object.fromEntries(cs.map(c => [c, cols[c]]));
+    const pend = cs => Object.fromEntries(Object.entries(pending).filter(([rid]) => cs.includes(parse(rid)[0])));
     const save = (k, v) => { const s = JSON.stringify(v); if (localStorage.getItem(k) !== s) localStorage.setItem(k, s); };
-    save(KEY, { ests, tpl, cols: rest }); save(PKEY, { items, tpl: tplPending });
-    save(KEY2, rest2); save(PKEY2, items2);
+    save(KEY, { ests, tpl, cols: pick(BASE) }); save(PKEY, { items: pend(['estimates', ...BASE]), tpl: tplPending });
+    for (const x of EXTRA) { save(x.key, pick(x.colls)); save(x.pkey, pend(x.colls)); }
   } catch (e) { hooks.onStatus('Could not save on this device. Storage may be full.'); }
 }
 const status = t => hooks.onStatus(t);
@@ -150,7 +157,7 @@ const Store = {
     readLocal();
     // The estimator and the Deal Desk are separate pages; pick up what the other one saved.
     addEventListener('storage', ev => {
-      if (![KEY, PKEY, KEY2, PKEY2].includes(ev.key)) return;
+      if (!KEYS.includes(ev.key)) return;
       readLocal(); hooks.onData(new Set(COLLS));
     });
     if (!cloud) { status(idle()); return; }
@@ -224,6 +231,7 @@ const Store = {
         if (c === 'estimates') { if (!Array.isArray(doc.sections)) continue; doc.id = id; }
         if (c === 'deals' && !doc.scenarios) continue;
         if (c === 'projects' && !Array.isArray(doc.tasks)) continue;
+        if (c === 'lots' && !doc.name) continue;
         if (cols[c][id] && stamp(cols[c][id]) >= stamp(doc)) continue;
         cols[c][id] = doc; pending[rowId(c, id)] = 'put'; n[c]++;
       }

@@ -28,11 +28,12 @@ phones (Android: Chrome menu > Install app. iPhone: Safari > Share > Add to Home
 | File | What it does |
 | --- | --- |
 | `index.html` | Estimator page |
-| `projects.html` | Projects and vendors page |
+| `projects.html` | Land, projects and vendors page |
 | `styles.css` | Styles shared by those two pages |
 | `app.js` | Estimator screens, editing, exports |
 | `projects.js` | Project and vendor screens and editing |
-| `pm.js` | Budget, schedule and vendor paperwork math, starting schedules |
+| `land.js` | Land screens and editing |
+| `pm.js` | Lot pipeline, budget, schedule and vendor paperwork math, starting schedules |
 | `calc.js` | Estimate math, starting templates, draw schedule |
 | `lender.js` | Lender budget PDF and Excel files |
 | `storage.js` | Saving on the device and syncing with Supabase |
@@ -52,6 +53,13 @@ stored in the same `estimates` table with row ids prefixed `deals:`, `presets:` 
 so no database change is needed. Use "Analyze in Deal Desk" on a build estimate, or pick an
 estimate under "Start from" when creating a deal, to carry its costs, price and loan terms over.
 
+## Land
+
+The Land tab (`projects.html#land`) tracks each lot's status, price, price cap, deadlines and open questions.
+**Start deal** creates a Deal Desk deal from a lot; the deal keeps the lot's id in `lotId`. Lots are added by hand
+or imported from a CSV with a Lot column. They are rows in the same `estimates` table with ids prefixed `lots:`,
+so no database change is needed. Everyone with a login can see and change them.
+
 ## Projects and vendors
 
 `projects.html` runs the build after the estimate: a dated schedule, budget against actual cost, bids and
@@ -60,4 +68,4 @@ directory tracks contacts, insurance, workers' comp, license and W-9 status, and
 and has been paid. Use "Start project" on an estimate or a deal to carry its costs over.
 
 Projects and vendors are rows in the same `estimates` table, with ids prefixed `projects:` and `vendors:`,
-so no database change is needed. This repository is public: keep vendor lists and backups out of it.
+so no database change is needed. This repository is public: keep vendor lists, lots, price caps and backups out of it.
