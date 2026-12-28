@@ -60,6 +60,29 @@ The Land tab (`projects.html#land`) tracks each lot's status, price, price cap, 
 or imported from a CSV with a Lot column. They are rows in the same `estimates` table with ids prefixed `lots:`,
 so no database change is needed. Everyone with a login can see and change them.
 
+### Updates from the Monday report
+
+A scheduled Claude task researches land every Monday and sends its results to the Land tab. It has no login.
+`supabase/land-report.sql` creates a key that can only read lots (`land_report_lots`) and add a report
+(`land_report_send`); it can't change or delete anything, or see estimates, deals, projects or vendors. The task
+sends the key in an `x-land-report-key` header, from a network secret on its cloud environment. Run the file again
+to replace the key. Never put the key in this repository.
+
+A report is a row with an id prefixed `reports:`. The app applies it once, the next time Land, Projects or Vendors
+is open and synced (`applyReport` in `pm.js`):
+
+```
+{ "date": "2027-01-04", "summary": "Plain text shown on the Land page",
+  "changes": [{ "id": "<lot id>", "set": { "price": 9000, "next": "..." }, "was": { "price": 9500, "next": "..." },
+                "dates": [{ "date": "2027-01-15", "what": "Tax sale", "was": "2027-01-08" }],
+                "questions": [{ "q": "Is sewer at the street?", "a": "Yes" }] }],
+  "add": [{ "name": "...", "county": "...", "parcel": "...", "price": 12000, "cap": 30000, "dates": [], "questions": [] }] }
+```
+
+`set` takes price, county, parcel, size, source, link, fit and next, with the values the report read in `was`. A value
+typed by hand, or changed since the report read it, is kept, and the lot asks which to use. A report can't change a
+lot's status, price cap, bid, homes, sale price or notes, and can't delete anything.
+
 ## Projects and vendors
 
 `projects.html` runs the build after the estimate: a dated schedule, budget against actual cost, bids and

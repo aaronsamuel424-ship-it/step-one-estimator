@@ -13,7 +13,8 @@ const PKEY = 'stepone-estimator-pending-v1';
 const BASE = ['deals', 'presets', 'comments'];
 const EXTRA = [
   { key: 'stepone-manage-v1', pkey: 'stepone-manage-pending-v1', colls: ['projects', 'vendors'] },
-  { key: 'stepone-land-v1', pkey: 'stepone-land-pending-v1', colls: ['lots'] }
+  { key: 'stepone-land-v1', pkey: 'stepone-land-pending-v1', colls: ['lots'] },
+  { key: 'stepone-reports-v1', pkey: 'stepone-reports-pending-v1', colls: ['reports'] }
 ];
 const COLLS = ['estimates', ...BASE, ...EXTRA.flatMap(x => x.colls)];
 const KEYS = [KEY, PKEY, ...EXTRA.flatMap(x => [x.key, x.pkey])];

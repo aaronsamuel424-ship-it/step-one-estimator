@@ -15,13 +15,34 @@ const when = d => { const k = M.diff(M.today(), d); return k < 0 ? `${pl(-k, 'da
 const duePill = d => { const k = M.diff(M.today(), d); return k < 0 ? pill('Past due', 'bad') : k <= 7 ? pill(k === 0 ? 'Today' : when(d)[0].toUpperCase() + when(d).slice(1), k <= 2 ? 'bad' : '') : pill(when(d)[0].toUpperCase() + when(d).slice(1), 'mute'); };
 const dealsFor = id => Object.entries(Store.col('deals')).filter(([, d]) => d && d.lotId === id).sort((a, b) => (b[1].updatedAt || 0) - (a[1].updatedAt || 0));
 
+/* ---------- Monday report ---------- */
+const picksOf = l => Object.keys(l.choices || {}).filter(k => M.RFIELDS[k]);
+// Applies reports that have arrived. Waits while a form is open, so the form can't save over a change it never showed.
+function applyReports() {
+  if ($('#fdlg').open) return;
+  const col = Store.col('lots');
+  for (const r of Object.values(Store.col('reports')).filter(r => r && !r.applied).sort((a, b) => (a.updated || 0) - (b.updated || 0))) {
+    const res = M.applyReport(r, col);
+    for (const id of new Set([...res.changed, ...res.added, ...res.picks])) Store.putDoc('lots', id, col[id]);
+    r.applied = r.updated = Date.now(); r.result = res; Store.putDoc('reports', r.id, r);
+  }
+}
+function reportCard() {
+  const r = Object.values(Store.col('reports')).filter(r => r && r.applied && M.toDay(r.date) != null).sort((a, b) => b.date.localeCompare(a.date) || b.applied - a.applied)[0];
+  if (!r) return '';
+  const res = r.result || {}, links = (t, ids) => { const ls = (ids || []).map(lot).filter(Boolean); return ls.length ? `<p class="rep">${t}: ${ls.map(l => `<a class="lk" href="#l-${esc(l.id)}">${esc(l.name)}</a>`).join(', ')}</p>` : ''; };
+  const picks = lots().filter(l => picksOf(l).length).map(l => l.id);
+  return `<section class="card"><h2>Monday report <small>${day(r.date, 1)}</small></h2>${typeof r.summary === 'string' && r.summary ? `<p class="rep">${esc(r.summary)}</p>` : ''}${links('Added', res.added)}${links('Updated', res.changed)}${links('Needs your pick', picks)}${(res.added || []).length + (res.changed || []).length ? '' : '<p class="note">No lots changed.</p>'}</section>`;
+}
+const pickVal = (k, v) => k === 'price' ? dollars(v) : v === '' || v == null ? 'blank' : v;
+
 /* ---------- list ---------- */
 function rows() {
   const q = lf.q.toLowerCase(), far = '9999';
   const list = lots().map(l => ({ l, i: M.lotInfo(l) }))
     .filter(({ l, i }) => (lf.s === 'all' || (lf.s === 'open' ? i.open : l.status === lf.s)) && (!q || [l.name, l.county, l.parcel, l.source, l.status, l.next, l.fit, l.notes].join(' ').toLowerCase().includes(q)))
     .sort((a, b) => b.i.open - a.i.open || (a.i.next ? a.i.next.date : far).localeCompare(b.i.next ? b.i.next.date : far) || (b.l.updated || 0) - (a.l.updated || 0));
-  return list.map(({ l, i }) => `<a class="row lrow" href="#l-${esc(l.id)}"><div><div class="nm">${esc(l.name)}</div><div class="ad">${pill(l.status, tone(l.status))} ${esc([l.county, n(l.homes) > 1 ? `${n(l.homes)} homes` : ''].filter(Boolean).join(' · '))}</div></div>
+  return list.map(({ l, i }) => `<a class="row lrow" href="#l-${esc(l.id)}"><div><div class="nm">${esc(l.name)}</div><div class="ad">${pill(l.status, tone(l.status))}${picksOf(l).length ? ` ${pill('Needs your pick')}` : ''} ${esc([l.county, n(l.homes) > 1 ? `${n(l.homes)} homes` : ''].filter(Boolean).join(' · '))}</div></div>
     <div><span class="k">Price or min. bid</span><span class="v">${dollars(l.price)}</span>${i.over ? ` ${pill('Over cap', 'bad')}` : ''}</div>
     <div><span class="k">Price cap</span><span class="v">${dollars(l.cap)}</span></div>
     <div><span class="k">Next deadline</span><span class="v${i.next && i.next.date < M.today() ? ' over' : ''}">${i.next ? day(i.next.date) : '–'}</span>${i.next ? `<div class="ad">${esc(i.next.what)}</div>` : ''}</div>
@@ -40,6 +61,7 @@ function renderList() {
     <div><span class="k">Open questions</span><b>${M.sum(info, x => x.i.questions)}</b></div>
     <div><span class="k">Over your price cap</span><b class="${over ? 'no' : ''}">${over}</b></div>
   </div>` : ''}
+  ${reportCard()}
   ${due.length ? `<section class="card"><h2>Deadlines</h2><ul class="alerts">${due.slice(0, 8).map(({ l, d }) => `<li><a href="#l-${esc(l.id)}">${duePill(d.date)}<span><b>${day(d.date)}</b> ${esc(d.what)}<br><small class="note">${esc(l.name)}</small></span></a></li>`).join('')}</ul>${due.length > 8 ? `<p class="hint">And ${due.length - 8} more.</p>` : ''}</section>` : ''}
   ${all.length ? `<div class="tools"><input id="lq" type="search" placeholder="Search lots" aria-label="Search lots" value="${esc(lf.q)}"><select id="ls" aria-label="Filter by status">${[['open', 'Open lots'], ['all', 'All lots'], ...M.LSTATUS.map(s => [s, s])].map(([k, t]) => `<option value="${k}"${k === lf.s ? ' selected' : ''}>${t}</option>`).join('')}</select></div>` : ''}
   <div class="list" id="llist">${rows()}</div>
@@ -66,6 +88,7 @@ function renderLot() {
     ${room == null ? '' : `<div><span class="k">${room < 0 ? 'Over the cap' : 'Under the cap by'}</span><b class="${room < 0 ? 'no' : 'ok'}">${money(Math.abs(room))}</b>${has(l.bid) ? '<small>at your bid</small>' : ''}</div>`}
     <div><span class="k">Next deadline</span><b class="${i.next && i.next.date < M.today() ? 'no' : ''}">${i.next ? day(i.next.date) : '–'}</b>${i.next ? `<small>${when(i.next.date)}</small>` : ''}</div>
   </div>
+  ${picksOf(l).length ? `<section class="card"><h2>Monday report found something different</h2><p class="note">You typed these yourself, or they changed after the report ran, so nothing was replaced.</p>${picksOf(l).map(k => `<div class="pick"><p><b>${M.RFIELDS[k]}</b><br>Now: ${esc(pickVal(k, l[k]))}<br>Report, ${day(l.choices[k].date, 1)}: ${esc(pickVal(k, l.choices[k].v))}</p><div class="acts"><button data-l="use" data-id="${k}">Use the report's</button><button data-l="keep" data-id="${k}">Keep mine</button></div></div>`).join('')}</section>` : ''}
   ${l.next ? `<section class="card"><h2>Next step</h2><p class="logtext">${esc(l.next)}</p></section>` : ''}
   <div class="cols">
     <section class="card"><h2>Deadlines</h2>${dates.map(d => `<div class="item task${d.done ? ' done' : ''}">${tick('data-ddone', d, d.what)}<button class="open" data-l="date" data-id="${esc(d.id)}"><span class="tn">${esc(d.what)}</span><small>${day(d.date, 1)}</small></button><span class="side">${d.done ? pill('Done', 'good') : i.open ? duePill(d.date) : ''}</span></div>`).join('') || '<p class="note">No deadlines yet. Add the bid, application or closing dates.</p>'}
@@ -77,7 +100,7 @@ function renderLot() {
   <div class="cols">
     <section class="card"><h2>Deals</h2>${deals.map(([id, d]) => `<div class="item money"><a class="lk" href="deals.html#deal-${esc(id)}">${esc(d.name || 'Untitled deal')}</a><span class="side">${pill(d.status || 'Underwriting')} <button class="ghost" data-l="unlink" data-id="${esc(id)}">Unlink</button></span></div>`).join('') || '<p class="note">No deal yet. Start one to test the numbers in the Deal Desk.</p>'}
       <div class="acts" style="margin-top:14px">${deals.length ? '<button data-l="start">Start another deal</button>' : ''}${unlinked ? '<button data-l="link">Link an existing deal</button>' : ''}</div></section>
-    <section class="card"><h2>History</h2>${(l.history || []).slice().reverse().map(h => `<div class="item" style="grid-template-columns:minmax(0,1fr) auto"><div>${esc(h.status)}${h.note ? `<small>${esc(h.note)}</small>` : ''}</div><small>${new Date(h.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</small></div>`).join('')}</section>
+    <section class="card"><h2>History</h2>${(l.history || []).slice().reverse().map(h => `<div class="item" style="grid-template-columns:minmax(0,1fr) auto"><div>${esc(h.status)}${h.note ? `<small style="white-space:pre-wrap">${esc(h.note)}</small>` : ''}</div><small>${new Date(h.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</small></div>`).join('')}</section>
   </div>
   <div class="acts"><button class="danger" data-l="del">Delete lot</button></div>`;
 }
@@ -96,9 +119,9 @@ function lotForm(id) {
       (lots().some(x => x.id !== id && x.name.toLowerCase() === v.name.toLowerCase()) ? 'You already have a lot with that name.' : ''),
     save(v) {
       const x = id && lot(id);
-      if (x) { Object.assign(x, v); saveL(x); return; }
+      if (x) { const was = { ...x }; Object.assign(x, v); M.markMine(x, was); saveL(x); return; }
       if (old) return toast('That lot was deleted on another device.');
-      const l = M.newLot(v); saveL(l); location.hash = 'l-' + l.id; return false;
+      const l = M.newLot(v); M.markMine(l); saveL(l); location.hash = 'l-' + l.id; return false;
     }
   });
 }
@@ -116,7 +139,10 @@ function part(list, id, what, fields, after) {
     },
     del: x ? async () => {
       if (!await ask(`Delete this ${what}?`, 'This cannot be undone.', 'Delete')) return false;
-      const l = lot(lid); if (!l) return; l[list] = l[list].filter(y => y.id !== id); saveL(l);
+      const l = lot(lid); if (!l) return; const y = l[list].find(z => z.id === id);
+      // Remembered so a later report doesn't add it back.
+      if (y) (l.gone = l.gone || []).push(list === 'dates' ? M.dkey(y) : M.qkey(y.q));
+      l[list] = l[list].filter(z => z.id !== id); saveL(l);
     } : null
   });
 }
@@ -173,6 +199,11 @@ app.addEventListener('click', async ev => {
   const l = cur && lot(cur); if (!l) return;
   if (a === 'date') return part('dates', id, 'deadline', [{ k: 'what', l: 'What is due', full: 1, req: 1, list: ['Application deadline', 'Bid deadline', 'Bid opening', 'Tax sale', 'Upset bid deadline', 'Due diligence ends', 'Closing'] }, { k: 'date', l: 'Date', t: 'date', req: 1 }]);
   if (a === 'question') return part('questions', id, 'question', [{ k: 'q', l: 'Question', full: 1, req: 1 }, { k: 'a', l: 'Answer', t: 'area' }], (y, old) => { if (y.a && !(old && old.a)) y.done = M.today(); });
+  if (a === 'use' || a === 'keep') {
+    const c = l.choices && l.choices[id]; if (!c || !M.RFIELDS[id]) return;
+    if (a === 'use') { l[id] = c.v; if (l.mine) delete l.mine[id]; } else { (l.mine = l.mine || {})[id] = 1; (l.kept = l.kept || {})[id] = c.v; }
+    delete l.choices[id]; saveL(l); return render();
+  }
   if (a === 'start') return startDeal();
   if (a === 'link') return linkDeal();
   if (a === 'unlink') { setDealLot(id, ''); render(); return toast('Deal unlinked. It is still in the Deal Desk.'); }
@@ -183,6 +214,7 @@ app.addEventListener('click', async ev => {
 });
 
 return {
+  applyReports,
   leave() { cur = null; },
   // New data arrived while someone is typing in the search box: update the results and leave the box alone.
   refresh() { const el = $('#llist'); if (el && !$('#fdlg').open) el.innerHTML = rows(); },
