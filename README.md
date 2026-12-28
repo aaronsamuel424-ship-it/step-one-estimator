@@ -80,7 +80,7 @@ is open and synced (`applyReport` in `pm.js`):
 ```
 
 `set` takes price, county, parcel, size, source, link, fit and next, with the values the report read in `was`. A value
-typed by hand, or changed since the report read it, is kept, and the lot asks which to use. A report can't change a
+typed by hand, or changed since the report read it, is kept, and the lot asks which to use. The same goes for the date of a deadline. A report can't change a
 lot's status, price cap, bid, homes, sale price or notes, and can't delete anything.
 
 ## Projects and vendors
